@@ -1,0 +1,8 @@
+{
+  "appId": "cl.megasoft.calculadoraiva",
+  "appName": "Calculadora IVA Chile",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

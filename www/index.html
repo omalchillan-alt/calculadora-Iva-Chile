@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Directivas de Seguridad & AppSec (OWASP Top 10) -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Calculadora de IVA Chile (Norma SII)</title>
+    <!-- Favicon en tono morado -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237c3aed'/><path d='M16 16h32v32H16z' fill='none'/><rect x='20' y='20' width='24' height='12' rx='3' fill='%23a855f7'/><rect x='20' y='36' width='6' height='6' rx='1.5' fill='%23ffffff'/><rect x='29' y='36' width='6' height='6' rx='1.5' fill='%23ffffff'/><rect x='38' y='36' width='6' height='6' rx='1.5' fill='%23ffffff'/></svg>">
+    <!-- Soporte para App Android / PWA / APK -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- Tailwind CSS para diseño moderno -->
+    <link rel="stylesheet" href="./styles.css">
+    <!-- Alpine.js con versión fijada y Subresource Integrity (SRI) -->
+    <script defer src="./vendor/alpine.min.js"></script>
+    <!-- Fuentes Google: Inter & Space Mono para números gigantes y nítidos -->
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        }
+        .font-lcd {
+            font-family: 'Space Mono', monospace;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-100/60 via-slate-50 to-violet-100/50 text-slate-800 min-h-screen flex items-center justify-center p-3 sm:p-5 selection:bg-purple-200">
+
+    <!-- Cuerpo de la Calculadora con Formato Ancho y Fondo Morado Claro -->
+    <div class="max-w-2xl w-full bg-purple-50/90 backdrop-blur-md rounded-[2.5rem] shadow-[0_25px_60px_-15px_rgba(124,58,237,0.18),0_0_0_1px_rgba(216,180,254,0.6)] p-5 sm:p-8 md:p-9 border border-purple-200" 
+         x-data="calculadoraIva()"
+         @keydown.window.capture="manejarTeclado($event)"
+         @paste.window="manejarPegado($event)">
+        
+        <!-- Cabecera de la Calculadora: Marca y Panel Solar Simulado -->
+        <div class="flex items-center justify-between pb-3 sm:pb-4 border-b border-purple-200/60 mb-4 sm:mb-5">
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-600 flex items-center justify-center text-white font-black text-sm sm:text-base shadow-md shadow-purple-600/30">
+                    %
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-purple-950 uppercase leading-none">IVA Chile 19%</h1>
+                        <span class="text-[10px] font-bold bg-purple-200 text-purple-800 px-2 py-0.5 rounded-full uppercase tracking-wider">Norma SII</span>
+                    </div>
+                    <span class="text-[11px] text-purple-700/80 font-medium tracking-wide">Cálculo Oficial Ley N° 18.267 (Art. 21)</span>
+                </div>
+            </div>
+
+            <!-- Celda solar simulada ancha -->
+            <div class="flex items-center gap-1.5 bg-purple-950/20 px-3 py-1.5 rounded-lg border border-purple-900/10 shadow-inner" title="Panel solar de diseño">
+                <div class="w-3 h-5 bg-purple-950/40 rounded-[2px]"></div>
+                <div class="w-3 h-5 bg-purple-950/40 rounded-[2px]"></div>
+                <div class="w-3 h-5 bg-purple-950/40 rounded-[2px]"></div>
+                <div class="w-3 h-5 bg-purple-950/40 rounded-[2px]"></div>
+                <div class="w-3 h-5 bg-purple-950/40 rounded-[2px]"></div>
+            </div>
+        </div>
+
+        <!-- Barra de Configuración: Modo de Cálculo + Toggle de Decimales SII -->
+        <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+            
+            <!-- Selector de Modo (Bruto / Neto) -->
+            <div class="flex-1 grid grid-cols-2 bg-purple-200/50 p-1.5 rounded-2xl border border-purple-200 shadow-inner">
+                <button @click="setModo('bruto')" 
+                        :class="modo === 'bruto' ? 'bg-white text-purple-900 shadow-md font-bold' : 'text-purple-700/80 hover:text-purple-950 font-medium'"
+                        class="py-2 px-3 text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 active:scale-95">
+                    <span class="w-2 h-2 rounded-full" :class="modo === 'bruto' ? 'bg-purple-600' : 'bg-purple-300'"></span>
+                    Tengo el Bruto (Total)
+                </button>
+                <button @click="setModo('neto')" 
+                        :class="modo === 'neto' ? 'bg-white text-purple-900 shadow-md font-bold' : 'text-purple-700/80 hover:text-purple-950 font-medium'"
+                        class="py-2 px-3 text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 active:scale-95">
+                    <span class="w-2 h-2 rounded-full" :class="modo === 'neto' ? 'bg-purple-600' : 'bg-purple-300'"></span>
+                    Tengo el Neto
+                </button>
+            </div>
+
+            <!-- Selector de Decimales: Redondeo SII vs Decimales Exactos -->
+            <div class="flex bg-purple-200/50 p-1.5 rounded-2xl border border-purple-200 shadow-inner">
+                <button @click="mostrarDecimales = false" 
+                        :class="!mostrarDecimales ? 'bg-purple-700 text-white shadow-md font-bold' : 'text-purple-800 hover:text-purple-950 font-medium'"
+                        class="px-3 py-2 text-xs rounded-xl transition-all flex items-center gap-1 active:scale-95"
+                        title="Redondeo según Art. 21 Ley 18.267: < 0.50 baja, >= 0.50 sube">
+                    <span>🏛️ Redondeo SII ($)</span>
+                </button>
+                <button @click="mostrarDecimales = true" 
+                        :class="mostrarDecimales ? 'bg-purple-700 text-white shadow-md font-bold' : 'text-purple-800 hover:text-purple-950 font-medium'"
+                        class="px-3 py-2 text-xs rounded-xl transition-all flex items-center gap-1 active:scale-95"
+                        title="Ver centavos exactos matemáticos con 2 decimales">
+                    <span>Exacto (,00)</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Pantalla Digital LCD Clara Ancha con Números Grandes -->
+        <div class="bg-white/95 rounded-2xl p-4 sm:p-6 border-2 border-purple-200 shadow-[inset_0_2px_4px_rgba(124,58,237,0.05)] mb-4 sm:mb-5 relative overflow-hidden">
+            
+            <!-- Etiqueta del valor ingresado + Indicador de operación -->
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold uppercase tracking-wider text-purple-600 mb-1">
+                <div class="flex items-center gap-2">
+                    <span x-text="modo === 'bruto' ? 'Monto Bruto Ingresado' : 'Monto Neto Ingresado'"></span>
+                    <span x-show="historialOperacion" 
+                          x-text="historialOperacion" 
+                          class="font-lcd font-bold text-xs bg-purple-200 text-purple-900 px-2 py-0.5 rounded-md shadow-sm">
+                    </span>
+                </div>
+                <span class="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-lcd font-bold bg-purple-100 text-purple-800"
+                      x-text="modo === 'bruto' ? 'DESGLOSE IVA 19%' : '+ IVA 19% AÑADIDO'">
+                </span>
+            </div>
+
+            <!-- Gran cifra ingresada en pantalla principal -->
+            <div class="flex items-baseline justify-end gap-2 font-lcd text-purple-950 overflow-x-auto py-1 sm:py-2">
+                <span class="text-3xl sm:text-5xl font-bold text-purple-300 select-none">$</span>
+                <input type="text"
+                       inputmode="none"
+                       readonly
+                       :value="montoDisplay || '0'" 
+                       class="w-full text-right bg-transparent text-4xl sm:text-5xl md:text-6xl font-lcd font-extrabold text-purple-950 tracking-tight focus:outline-none placeholder:text-purple-200 cursor-default select-all"
+                       tabindex="-1">
+            </div>
+
+            <!-- DESGLOSE EN FORMATO ANCHO (2 COLUMNAS PARA NETO E IVA + TOTAL DESTACADO) -->
+            <div class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-purple-100 space-y-3">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- MONTO NETO: NÚMERO GRANDE -->
+                    <div class="bg-purple-50/70 p-3 sm:p-3.5 rounded-xl border border-purple-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase text-purple-600 tracking-wide">Monto Neto</span>
+                            <span class="text-[10px] text-purple-400 font-medium">Base imponible</span>
+                        </div>
+                        <span class="font-lcd font-bold text-slate-800 text-2xl sm:text-3xl text-right mt-1" 
+                              x-text="formatearValor(mostrarDecimales ? netoExacto : netoSII, mostrarDecimales)">
+                        </span>
+                        <!-- Sub-detalle comparativo (SII vs Exacto) -->
+                        <div class="text-[11px] text-purple-500/80 text-right font-medium pt-1 border-t border-purple-100/60 mt-1">
+                            <span x-text="mostrarDecimales ? 'Redondeo SII: ' + formatearValor(netoSII, false) : 'Exacto: ' + formatearValor(netoExacto, true)"></span>
+                        </div>
+                    </div>
+
+                    <!-- IVA (19%): NÚMERO GRANDE -->
+                    <div class="bg-purple-50/70 p-3 sm:p-3.5 rounded-xl border border-purple-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase text-purple-600 tracking-wide">IVA (19%)</span>
+                            <span class="text-[10px] text-purple-400 font-medium">Impuesto</span>
+                        </div>
+                        <span class="font-lcd font-bold text-purple-600 text-2xl sm:text-3xl text-right mt-1" 
+                              x-text="formatearValor(mostrarDecimales ? ivaExacto : ivaSII, mostrarDecimales)">
+                        </span>
+                        <!-- Sub-detalle comparativo (SII vs Exacto) -->
+                        <div class="text-[11px] text-purple-500/80 text-right font-medium pt-1 border-t border-purple-100/60 mt-1">
+                            <span x-text="mostrarDecimales ? 'Redondeo SII: ' + formatearValor(ivaSII, false) : 'Exacto: ' + formatearValor(ivaExacto, true)"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MONTO BRUTO TOTAL: NÚMERO EXTRA GRANDE Y DESTACADO -->
+                <div class="flex justify-between items-center pt-2 pb-2 border-t-2 border-dashed border-purple-200 px-4 py-3 bg-purple-100/70 rounded-xl">
+                    <div>
+                        <span class="block text-xs sm:text-sm font-extrabold uppercase text-purple-950 tracking-wider">Total Final (Bruto)</span>
+                        <span class="text-[10px] text-purple-600 font-semibold" 
+                              x-text="mostrarDecimales ? 'Neto + IVA (Con decimales)' : 'Total oficial SII (Sin descuadre)'">
+                        </span>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-lcd font-extrabold text-purple-900 text-3xl sm:text-4xl md:text-5xl block" 
+                              x-text="formatearValor(mostrarDecimales ? totalExacto : totalSII, mostrarDecimales)">
+                        </span>
+                    </div>
+                </div>
+
+                <!-- APARTADO: VALOR TOTAL EN PALABRAS -->
+                <div class="bg-amber-50/95 px-4 py-3 sm:py-3.5 rounded-xl border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span class="inline-block self-start sm:self-center text-xs font-extrabold uppercase bg-amber-400 text-amber-950 px-2.5 py-0.5 rounded-md tracking-wider shrink-0">Son:</span>
+                    <span class="text-base sm:text-lg md:text-xl font-extrabold text-slate-900 sm:text-right capitalize leading-snug tracking-tight"
+                          x-text="obtenerTotalEnPalabras()">
+                    </span>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Teclado Numérico con Operaciones Aritméticas (+, -, ×, ÷) -->
+        <div class="grid grid-cols-5 gap-2 sm:gap-2.5 mb-4 sm:mb-5 select-none">
+            
+            <!-- Fila 1: C, ⌫, +100k, Copiar, ÷ -->
+            <button @click="limpiar()" 
+                    class="py-3 sm:py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-2xl border border-rose-200 shadow-sm active:scale-95 transition-all text-base sm:text-lg flex items-center justify-center"
+                    title="Limpiar todo">
+                C
+            </button>
+            <button @click="borrarDigito()" 
+                    class="py-3 sm:py-3.5 bg-purple-100/70 hover:bg-purple-200 text-purple-900 font-bold rounded-2xl border border-purple-200 shadow-sm active:scale-95 transition-all text-base sm:text-lg flex items-center justify-center"
+                    title="Borrar último dígito">
+                ⌫
+            </button>
+            <button @click="modoRapido100k(100000)" 
+                    class="py-3 sm:py-3.5 bg-purple-100/70 hover:bg-purple-200 text-purple-800 font-bold rounded-2xl border border-purple-200 shadow-sm active:scale-95 transition-all text-xs sm:text-sm">
+                +100k
+            </button>
+            <button @click="copiarResultados()" 
+                    :class="copiado ? 'bg-purple-700 text-white shadow-purple-600/30' : 'bg-white hover:bg-purple-100 text-purple-800 border-purple-200'"
+                    class="py-3 sm:py-3.5 font-bold rounded-2xl border shadow-sm active:scale-95 transition-all text-xs sm:text-sm flex items-center justify-center gap-1"
+                    title="Copiar resumen al portapapeles">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                </svg>
+                <span x-text="copiado ? 'Listo' : 'Copiar'"></span>
+            </button>
+            <button @click="ejecutarOperacion('/')" 
+                    :class="operador === '/' ? 'btn-math-active' : ''"
+                    class="btn-math" title="Dividir (/)">
+                ÷
+            </button>
+
+            <!-- Fila 2: 7, 8, 9, 00, × -->
+            <button @click="agregarDigito('7')" class="btn-num">7</button>
+            <button @click="agregarDigito('8')" class="btn-num">8</button>
+            <button @click="agregarDigito('9')" class="btn-num">9</button>
+            <button @click="agregarCeros('00')" class="btn-op">00</button>
+            <button @click="ejecutarOperacion('*')" 
+                    :class="operador === '*' ? 'btn-math-active' : ''"
+                    class="btn-math" title="Multiplicar (*)">
+                ×
+            </button>
+
+            <!-- Fila 3: 4, 5, 6, 000, - -->
+            <button @click="agregarDigito('4')" class="btn-num">4</button>
+            <button @click="agregarDigito('5')" class="btn-num">5</button>
+            <button @click="agregarDigito('6')" class="btn-num">6</button>
+            <button @click="agregarCeros('000')" class="btn-op">000</button>
+            <button @click="ejecutarOperacion('-')" 
+                    :class="operador === '-' ? 'btn-math-active' : ''"
+                    class="btn-math" title="Restar (-)">
+                −
+            </button>
+
+            <!-- Fila 4: 1, 2, 3, ,, + -->
+            <button @click="agregarDigito('1')" class="btn-num">1</button>
+            <button @click="agregarDigito('2')" class="btn-num">2</button>
+            <button @click="agregarDigito('3')" class="btn-num">3</button>
+            <button @click="agregarComa()" class="btn-num text-purple-700 font-extrabold" title="Coma decimal">,</button>
+            <button @click="ejecutarOperacion('+')" 
+                    :class="operador === '+' ? 'btn-math-active' : ''"
+                    class="btn-math" title="Sumar (+)">
+                +
+            </button>
+
+            <!-- Fila 5: 0 (col-span-3), = (col-span-2) -->
+            <button @click="agregarDigito('0')" class="col-span-3 btn-num text-center">0</button>
+            <button @click="resolverAritmetica()" 
+                    class="col-span-2 bg-purple-600 hover:bg-purple-500 text-white font-extrabold rounded-2xl shadow-lg shadow-purple-600/30 active:scale-95 transition-all text-2xl flex items-center justify-center"
+                    title="Calcular resultado (=)">
+                =
+            </button>
+        </div>
+
+        <!-- Explicación de la Lógica Oficial SII (Ley 18.267) -->
+        <div class="bg-purple-100/60 rounded-xl p-3 border border-purple-200/80 text-center">
+            <div class="flex items-center justify-center gap-1.5 text-xs font-bold text-purple-900 mb-0.5">
+                <span>⚖️ Regla de Redondeo SII (Art. 21 Ley N° 18.267):</span>
+            </div>
+            <p class="text-[11px] text-purple-700/90 leading-tight">
+                Las fracciones inferiores a $0,50 se desprecian (bajan) y de $0,50 o más se elevan al entero superior. Se garantiza cuadratura legal exacta: <strong>Total = Neto + IVA</strong>.
+            </p>
+        </div>
+
+        <!-- Notificación de Copiado y Tip -->
+        <div class="text-center mt-3">
+            <span x-show="copiado" 
+                  x-transition
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-purple-800 bg-purple-200/90 px-3 py-1.5 rounded-full border border-purple-300">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                ¡Resumen tributario copiado al portapapeles!
+            </span>
+            <span x-show="!copiado" class="text-[11px] text-purple-600/70 font-medium">
+                Tip: Puedes usar tu teclado numérico e ingresar comas o puntos decimales.
+            </span>
+        </div>
+
+    </div>
+
+    <!-- Estilos de los botones numéricos -->
+    <style>
+        .btn-num {
+            background-color: #ffffff;
+            color: #1e1b4b; /* deep indigo/purple for great contrast */
+            font-family: 'Space Mono', monospace;
+            font-size: 1.75rem; /* Números grandes y legibles */
+            font-weight: 700;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
+            border-radius: 1.15rem;
+            border: 1px solid #e9d5ff; /* purple-200 */
+            box-shadow: 0 1px 3px 0 rgba(147, 51, 234, 0.05);
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-num:hover {
+            background-color: #faf5ff; /* purple-50 */
+            border-color: #d8b4fe; /* purple-300 */
+            transform: translateY(-1px);
+        }
+        .btn-num:active {
+            background-color: #f3e8ff; /* purple-100 */
+            transform: scale(0.95);
+        }
+        .btn-op {
+            background-color: #f5f3ff; /* violet-50 */
+            color: #581c87; /* purple-900 */
+            font-family: 'Space Mono', monospace;
+            font-size: 1.25rem;
+            font-weight: 700;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
+            border-radius: 1.15rem;
+            border: 1px solid #e9d5ff;
+            box-shadow: 0 1px 2px 0 rgba(147, 51, 234, 0.04);
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-op:hover {
+            background-color: #ede9fe;
+            border-color: #d8b4fe;
+        }
+        .btn-op:active {
+            transform: scale(0.95);
+        }
+        .btn-math {
+            background-color: #f3e8ff; /* purple-100 */
+            color: #581c87; /* purple-900 */
+            font-family: 'Space Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 800;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
+            border-radius: 1.15rem;
+            border: 1px solid #d8b4fe;
+            box-shadow: 0 1px 3px 0 rgba(147, 51, 234, 0.08);
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-math:hover {
+            background-color: #e9d5ff;
+            border-color: #c084fc;
+            transform: translateY(-1px);
+        }
+        .btn-math:active {
+            background-color: #d8b4fe;
+            transform: scale(0.95);
+        }
+        .btn-math-active {
+            background-color: #7c3aed !important;
+            color: #ffffff !important;
+            border-color: #6d28d9 !important;
+            box-shadow: 0 0 12px rgba(124, 58, 237, 0.4) !important;
+        }
+    </style>
+
+    <script src="./app.js"></script>
+</body>
+</html>
