@@ -121,11 +121,13 @@
             <div class="flex items-baseline justify-end gap-2 font-lcd text-purple-950 overflow-x-auto py-1 sm:py-2">
                 <span class="text-3xl sm:text-5xl font-bold text-purple-300 select-none">$</span>
                 <input type="text"
-                       inputmode="none"
-                       readonly
-                       :value="montoDisplay || '0'" 
-                       class="w-full text-right bg-transparent text-4xl sm:text-5xl md:text-6xl font-lcd font-extrabold text-purple-950 tracking-tight focus:outline-none placeholder:text-purple-200 cursor-default select-all"
-                       tabindex="-1">
+                       inputmode="decimal"
+                       :value="montoDisplay"
+                       @focus="alEnfocarInput($event)"
+                       @input="onInputManual($event.target.value)"
+                       placeholder="0"
+                       aria-label="Monto ingresado"
+                       class="w-full text-right bg-transparent text-4xl sm:text-5xl md:text-6xl font-lcd font-extrabold text-purple-950 tracking-tight focus:outline-none placeholder:text-purple-200">
             </div>
 
             <!-- DESGLOSE EN FORMATO ANCHO (2 COLUMNAS PARA NETO E IVA + TOTAL DESTACADO) -->

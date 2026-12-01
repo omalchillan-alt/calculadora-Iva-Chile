@@ -157,23 +157,44 @@
                     this.actualizarDesdeRaw();
                 },
 
+                alEnfocarInput(e) {
+                    if (this.esperandoNuevoNumero) {
+                        this.montoRaw = '';
+                        this.montoDisplay = '';
+                        this.esperandoNuevoNumero = false;
+                        e.target.value = '';
+                    }
+                },
+
                 onInputManual(textoIngresado) {
                     if (!textoIngresado) {
-                        this.limpiar();
+                        this.montoRaw = '';
+                        this.montoDisplay = '';
+                        this.netoSII = 0;
+                        this.ivaSII = 0;
+                        this.totalSII = 0;
+                        this.netoExacto = 0;
+                        this.ivaExacto = 0;
+                        this.totalExacto = 0;
                         return;
                     }
 
                     // Limitar longitud para prevenir Denial of Service por cadenas masivas
                     let texto = String(textoIngresado).trim().slice(0, 30);
 
+                    // Si el usuario acaba de presionar '.' al final en teclado numérico Android, tratarlo como coma decimal
+                    if (texto.endsWith('.') && !this.montoRaw.includes(',')) {
+                        texto = texto.slice(0, -1) + ',';
+                    }
+
                     // Si contiene coma explícita (decimal chileno):
                     if (texto.includes(',')) {
                         const partes = texto.split(',');
                         // La parte entera limpia de cualquier punto de miles
-                        const enteroLimpio = partes[0].replace(/\D/g, '');
+                        const enteroLimpio = partes[0].replace(/\D/g, '') || '0';
                         // La parte decimal limpia (máximo 2 dígitos)
                         const decimalLimpio = partes[1].replace(/\D/g, '').slice(0, 2);
-                        this.montoRaw = enteroLimpio + (texto.includes(',') ? ',' + decimalLimpio : '');
+                        this.montoRaw = enteroLimpio + ',' + decimalLimpio;
                     } else {
                         // No tiene coma. Quitar cualquier punto de miles o carácter no numérico.
                         // "17.850" se convierte correctamente en 17850 sin inventar ninguna coma.
@@ -181,6 +202,7 @@
                         this.montoRaw = soloDigitos;
                     }
 
+                    this.esperandoNuevoNumero = false;
                     this.actualizarDesdeRaw();
                 },
 
@@ -221,19 +243,14 @@
                     if (e.ctrlKey || e.metaKey || e.altKey) return;
                     if (e.key === 'Tab' || e.key === 'F5' || e.key === 'F12') return;
 
+                    const enInput = e.target && e.target.tagName === 'INPUT';
+
                     // Evitar que Enter/Espacio reactiven un botón que quedó enfocado tras un clic
-                    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+                    if (!enInput && document.activeElement && document.activeElement.tagName === 'BUTTON') {
                         document.activeElement.blur();
                     }
 
-                    // 1. Números del teclado (0-9)
-                    if (e.key >= '0' && e.key <= '9') {
-                        e.preventDefault();
-                        this.agregarDigito(e.key);
-                        return;
-                    }
-
-                    // 2. Operaciones aritméticas: +, -, *, /, x, X
+                    // Operaciones aritméticas: +, -, *, /, x, X (funcionan incluso dentro del input)
                     if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/' || e.key === 'x' || e.key === 'X') {
                         e.preventDefault();
                         const op = (e.key === 'x' || e.key === 'X' || e.key === '*') ? '*' : e.key;
@@ -241,10 +258,28 @@
                         return;
                     }
 
-                    // 3. Resultado / Igual: Enter o =
+                    // Resultado / Igual: Enter o =
                     if (e.key === 'Enter' || e.key === '=') {
                         e.preventDefault();
                         this.resolverAritmetica();
+                        return;
+                    }
+
+                    // Limpiar todo: Escape o letra C / c
+                    if (e.key === 'Escape' || e.key.toLowerCase() === 'c') {
+                        e.preventDefault();
+                        this.limpiar();
+                        return;
+                    }
+
+                    // Si el foco está en el <input> (teclado virtual de Android o edición directa),
+                    // dejar que @input maneje dígitos, coma, punto y borrado nativamente.
+                    if (enInput) return;
+
+                    // 1. Números del teclado (0-9)
+                    if (e.key >= '0' && e.key <= '9') {
+                        e.preventDefault();
+                        this.agregarDigito(e.key);
                         return;
                     }
 
@@ -259,13 +294,6 @@
                     if (e.key === 'Backspace' || e.key === 'Delete') {
                         e.preventDefault();
                         this.borrarDigito();
-                        return;
-                    }
-
-                    // 6. Limpiar todo: Escape o letra C / c
-                    if (e.key === 'Escape' || e.key.toLowerCase() === 'c') {
-                        e.preventDefault();
-                        this.limpiar();
                         return;
                     }
                 },
